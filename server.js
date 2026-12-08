@@ -4,6 +4,10 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { HEADERS, MEDIA_HOSTS, resolve } = require('./douyin');
 
+// Some Douyin CDN hosts (e.g. p5-ex-gddgtc-sign.douyinpic.com) take >250ms to accept a
+// connection from outside China; Node's default per-address timeout then fails the fetch.
+require('node:net').setDefaultAutoSelectFamilyAttemptTimeout?.(3000);
+
 const PORT = Number(process.env.PORT) || 8787;
 const INDEX = path.join(__dirname, 'public', 'index.html');
 
@@ -23,7 +27,9 @@ async function fetchMedia(url, range, withReferer = true) {
   if (range) headers.Range = range;
   for (let hop = 0; hop < 5; hop++) {
     if (!allowed(url)) throw new Error('host not allowed');
-    const r = await fetch(url, { headers, redirect: 'manual' });
+    // CDN connects from outside China fail now and then; one retry clears most of them.
+    const r = await fetch(url, { headers, redirect: 'manual' })
+      .catch(() => fetch(url, { headers, redirect: 'manual' }));
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
       url = new URL(r.headers.get('location'), url).href;
       continue;
