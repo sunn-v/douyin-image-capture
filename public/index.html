@@ -30,15 +30,16 @@
   #history h2 { font-size: 1.05rem; margin: 0; }
   #history .row { margin-bottom: 8px; }
   #history ol { list-style: none; margin: 0; padding: 0; }
-  #history li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid #8883; }
-  #history .open { flex: 1 1 100%; min-width: 0; justify-content: flex-start; align-items: flex-start; gap: 12px; padding: 0; background: none; text-align: left; }
-  #history .thumb { width: 64px; height: 86px; flex: none; object-fit: cover; border-radius: 6px; background: #8882; }
-  #history .info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  #history .title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #history li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid #8883; }
+  #history button.open { padding: 0; min-height: 0; background: none; text-align: left; justify-content: flex-start; }
+  #history .thumb { width: 64px; height: 86px; flex: none; object-fit: cover; border-radius: 6px; background: #8882; display: block; }
+  #history .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  #history .title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 44px; align-items: flex-start; }
   #history .meta { font-size: .8rem; opacity: .7; }
-  #history .channel { flex: 1; min-width: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+  #history .channel { min-width: 0; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; font-size: .9rem; }
   #history .channel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #history .avatar { width: 28px; height: 28px; flex: none; border-radius: 50%; background: #8882; }
+  #history .avatar { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #8882; }
+  #history .icon { width: 44px; height: 44px; padding: 0; flex: none; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -164,18 +165,21 @@ async function loadHistory() {
   const list = await fetch('/api/history').then((r) => r.json()).catch(() => []);
   $('historyList').replaceChildren(...list.map((h) => {
     const li = document.createElement('li');
-    li.innerHTML = `<button type="button" class="open"><img class="thumb" alt="" loading="lazy">
-      <span class="info"><span class="title"></span><span class="meta"></span></span></button>
-      <a class="channel" target="_blank" rel="noopener"><img class="avatar" alt="" loading="lazy"><span></span></a>
-      <a class="btn" target="_blank" rel="noopener">Mở link</a>`;
-    const [open, channel, link] = li.children;
+    li.innerHTML = `<button type="button" class="open" tabindex="-1" aria-hidden="true"><img class="thumb" alt="" loading="lazy"></button>
+      <div class="info"><button type="button" class="open title"></button>
+        <a class="channel" target="_blank" rel="noopener"><img class="avatar" alt="" loading="lazy"><span></span></a>
+        <span class="meta"></span></div>
+      <a class="btn icon" target="_blank" rel="noopener" aria-label="Mở bài gốc trên Douyin" title="Mở bài gốc trên Douyin">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`;
+    const channel = li.querySelector('.channel');
+    const link = li.querySelector('.icon');
     const thumb = li.querySelector('.thumb');
     thumb.src = '/api/thumb/' + encodeURIComponent(h.id);
     thumb.onerror = () => { thumb.removeAttribute('src'); };
     li.querySelector('.title').textContent = h.title || h.id;
     li.querySelector('.meta').textContent = (h.kind === 'video' ? '🎬 Video' : '🖼️ Ảnh') + ' · '
       + new Date(h.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-    open.onclick = () => { $('url').value = h.link; $('form').requestSubmit(); scrollTo(0, 0); };
+    for (const o of li.querySelectorAll('.open')) o.onclick = () => { $('url').value = h.link; $('form').requestSubmit(); scrollTo(0, 0); };
     const a = h.author;
     if (a && a.url) {
       channel.href = a.url;
@@ -183,9 +187,8 @@ async function loadHistory() {
       const av = channel.firstElementChild;
       if (a.avatar) av.src = media(a.avatar); else av.remove();
       channel.setAttribute('aria-label', `Mở kênh ${a.name} trên Douyin`);
-    } else channel.style.visibility = 'hidden';
+    } else channel.remove();
     link.href = h.link;
-    link.setAttribute('aria-label', 'Mở bài gốc trên Douyin');
     return li;
   }));
   $('history').hidden = !list.length;
