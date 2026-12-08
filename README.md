@@ -4,6 +4,7 @@ App web nhỏ chạy trên máy nhà (ví dụ Mac mini), mở từ iPhone hoặ
 
 - **Video:** dán link, kéo timeline (hoặc lùi/tới từng khung hình), bấm **Cắt ảnh** để tải khung hình đó về dưới dạng PNG đúng độ phân giải gốc của video.
 - **Bài slide ảnh:** dán link, tải từng ảnh hoặc **Tải tất cả** để nhận một file zip chứa mọi ảnh (ảnh gốc, không watermark).
+- **Lịch sử:** mọi bài đã mở hiện ở cuối trang, bấm vào để mở lại, nút **Xoá lịch sử** để xoá hết. Lịch sử lưu trong `history.json` cạnh app (giữ 500 bài gần nhất), nên iPhone và PC thấy chung.
 
 Ảnh luôn được lưu vào máy đang mở app (iPhone lưu vào Tệp, PC vào thư mục Tải xuống).
 
