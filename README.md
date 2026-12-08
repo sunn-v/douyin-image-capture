@@ -1,0 +1,31 @@
+# Cắt ảnh Douyin
+
+App web nhỏ chạy trên máy nhà (ví dụ Mac mini), mở từ iPhone hoặc PC qua Tailscale.
+
+- **Video:** dán link, kéo timeline (hoặc lùi/tới từng khung hình), bấm **Cắt ảnh** để tải khung hình đó về dưới dạng PNG đúng độ phân giải gốc của video.
+- **Bài slide ảnh:** dán link, tải từng ảnh hoặc **Tải tất cả** (ảnh gốc, không watermark).
+
+Ảnh luôn được lưu vào máy đang mở app (iPhone lưu vào Tệp, PC vào thư mục Tải xuống).
+
+## Chạy
+
+Cần Node.js 18 trở lên, không cần cài thêm thư viện.
+
+```sh
+npm start            # mở http://localhost:8787
+PORT=9000 npm start  # đổi cổng
+npm test
+```
+
+Từ iPhone: mở `http://<tên-máy-tailscale>:8787`.
+
+## Cách hoạt động
+
+- `douyin.js` đọc link chia sẻ, mở trang chia sẻ di động `iesdouyin.com/share/...` và lấy dữ liệu trong `window._ROUTER_DATA`. Nếu trang không có dữ liệu thì thử API web của Douyin.
+- `server.js` tải hộ video và ảnh qua `/api/media` (chỉ cho phép tên miền của Douyin) để trình duyệt cắt được khung hình mà không bị chặn CORS.
+- `public/index.html` là toàn bộ giao diện. Khung hình được cắt trong trình duyệt bằng canvas.
+
+## Giới hạn đã biết
+
+- Douyin hay đổi cách chặn tải tự động. Nếu báo "Douyin không trả dữ liệu", phần đọc link trong `douyin.js` cần được cập nhật.
+- Đừng mở cổng này ra Internet công khai: chỉ dùng trong mạng Tailscale hoặc mạng nhà.
