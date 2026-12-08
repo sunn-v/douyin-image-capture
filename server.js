@@ -21,15 +21,22 @@ function allowed(u) {
   catch { return false; }
 }
 
+// fetch() that gives up if response headers don't arrive in 15s. The body may take longer (videos).
+async function fetchWithin(url, headers) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 15000);
+  try { return await fetch(url, { headers, redirect: 'manual', signal: ac.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 // Fetches a Douyin CDN URL, following redirects only to allowed hosts.
 async function fetchMedia(url, range, withReferer = true) {
   const headers = withReferer ? { ...HEADERS } : { 'User-Agent': HEADERS['User-Agent'] };
   if (range) headers.Range = range;
   for (let hop = 0; hop < 5; hop++) {
     if (!allowed(url)) throw new Error('host not allowed');
-    // CDN connects from outside China fail now and then; one retry clears most of them.
-    const r = await fetch(url, { headers, redirect: 'manual' })
-      .catch(() => fetch(url, { headers, redirect: 'manual' }));
+    // CDN requests from outside China sometimes fail or hang with no response; retry once.
+    const r = await fetchWithin(url, headers).catch(() => fetchWithin(url, headers));
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
       url = new URL(r.headers.get('location'), url).href;
       continue;
@@ -60,6 +67,7 @@ const server = http.createServer(async (req, res) => {
   const { pathname, searchParams: q } = new URL(req.url, 'http://x');
   try {
     if (pathname === '/') return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
+    if (pathname === '/zip.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'zip.js')), 'text/javascript; charset=utf-8');
     if (pathname === '/api/resolve') return send(res, 200, await resolve(q.get('url') || ''));
     if (pathname === '/api/media') return await proxy(req, res, q);
     send(res, 404, { error: 'not found' });

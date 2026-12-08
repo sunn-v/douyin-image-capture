@@ -62,9 +62,12 @@ function toMedia(item) {
 
   const play = (item.video && item.video.play_addr) || {};
   const sources = [];
-  // guess: ratio=1080p asks for the highest rendition; falls back to whatever the page gave.
+  // ratio=default returns the uploaded original (tested Dec 2026: 2880×2160 60fps vs 1440×1080 for 1080p);
+  // 1080p and the page's own URLs are fallbacks.
   if (play.uri && !/^https?:/.test(play.uri)) {
-    sources.push(`https://www.iesdouyin.com/aweme/v1/play/?video_id=${encodeURIComponent(play.uri)}&ratio=1080p&line=0`);
+    for (const ratio of ['default', '1080p']) {
+      sources.push(`https://www.iesdouyin.com/aweme/v1/play/?video_id=${encodeURIComponent(play.uri)}&ratio=${ratio}&line=0`);
+    }
   }
   for (const u of play.url_list || []) sources.push(u.replace('/playwm/', '/play/'));
   if (!sources.length) throw new Error('Không tìm thấy video hay ảnh trong bài này');

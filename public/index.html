@@ -59,6 +59,7 @@
     <div class="grid" id="images"></div>
   </section>
 </main>
+<script src="/zip.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const media = (u, dl) => '/api/media?u=' + encodeURIComponent(u) + (dl ? '&dl=' + encodeURIComponent(dl) : '');
@@ -120,12 +121,13 @@ $('cut').onclick = () => {
 };
 
 function ext(u) { const m = u.match(/\.(jpe?g|webp|png|heic)(\?|$)/); return m ? m[1] : 'jpg'; }
+const imgName = (d, i) => `douyin_${d.id}_${String(i + 1).padStart(2, '0')}.${ext(d.images[i].url)}`;
 
 function showImages(d) {
   const g = $('images');
   g.innerHTML = '';
   d.images.forEach((img, i) => {
-    const name = `douyin_${d.id}_${String(i + 1).padStart(2, '0')}.${ext(img.url)}`;
+    const name = imgName(d, i);
     const f = document.createElement('figure');
     f.innerHTML = `<img loading="lazy" alt="Ảnh ${i + 1}"><figcaption>Ảnh ${i + 1}${img.width ? ` · ${+img.width}×${+img.height}` : ''}</figcaption><a class="btn">Tải</a>`;
     f.querySelector('img').src = media(img.url);
@@ -136,14 +138,34 @@ function showImages(d) {
   status(`${d.images.length} ảnh trong bài.`);
 }
 
+// Zips in the browser from the same /api/media URLs the grid shows, so cached images aren't downloaded twice.
 $('all').onclick = async () => {
-  const links = [...$('images').querySelectorAll('a')];
-  for (const [i, a] of links.entries()) {
-    status(`Đang tải ảnh ${i + 1}/${links.length}…`);
-    save(a.href, a.download);
-    await new Promise((r) => setTimeout(r, 600)); // browsers drop rapid back-to-back downloads
+  const name = `douyin_${post.id}`;
+  let done = 0;
+  $('all').disabled = true;
+  status(`Đang gom ảnh 0/${post.images.length}…`);
+  try {
+    const files = await Promise.all(post.images.map(async (img, i) => {
+      for (let attempt = 1; ; attempt++) {
+        // Douyin's CDN sometimes stalls mid-download; give each try 40s.
+        const data = await fetch(media(img.url), { signal: AbortSignal.timeout(40000) })
+          .then(async (r) => (r.ok ? new Uint8Array(await r.arrayBuffer()) : null)).catch(() => null);
+        if (data) {
+          status(`Đang gom ảnh ${++done}/${post.images.length}…`);
+          return { name: imgName(post, i), data };
+        }
+        if (attempt >= 3) throw new Error(`Không tải được ảnh ${i + 1}, bấm Tải tất cả để thử lại`);
+      }
+    }));
+    const url = URL.createObjectURL(new Blob([zip(files)], { type: 'application/zip' }));
+    save(url, name + '.zip');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status(`Đã tải ${files.length} ảnh trong ${name}.zip.`);
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $('all').disabled = false;
   }
-  status(`Đã tải ${links.length} ảnh.`);
 };
 </script>
 </body>
