@@ -43,3 +43,11 @@ test('media proxy only allows Douyin hosts', () => {
   assert.ok(!MEDIA_HOSTS.test('notdouyin.com'));
   assert.ok(!MEDIA_HOSTS.test('localhost'));
 });
+
+test('post carries channel name, id, avatar and link', () => {
+  const item = { aweme_id: '3', images: [{ url_list: ['https://p3.douyinpic.com/a.jpeg?x'] }],
+    author: { nickname: 'Kênh A', unique_id: 'abc', sec_uid: 'MS4w+x', avatar_thumb: { url_list: ['https://p11.douyinpic.com/av.jpeg'] } } };
+  assert.deepEqual(toMedia(item).author, { name: 'Kênh A', douyinId: 'abc', avatar: 'https://p11.douyinpic.com/av.jpeg',
+    url: 'https://www.douyin.com/user/MS4w%2Bx' });
+  assert.equal(toMedia({ ...item, author: null }).author, null);
+});

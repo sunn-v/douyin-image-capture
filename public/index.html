@@ -5,70 +5,147 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cắt ảnh Douyin</title>
 <style>
-  :root { color-scheme: light dark; --accent: #fe2c55; }
+  :root { color-scheme: light dark; --accent: #fe2c55; --line: #8883; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, sans-serif; background: Canvas; color: CanvasText; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 1.3rem; margin: 4px 0 12px; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 0; }
   form { display: flex; gap: 8px; }
-  input[type=text] { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border: 1px solid #8886; border-radius: 10px; background: transparent; color: inherit; }
+  input[type=text], input[type=search] { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border: 1px solid #8886; border-radius: 10px; background: transparent; color: inherit; }
   button, .btn { padding: 12px 16px; min-height: 44px; font-size: 16px; border: 0; border-radius: 10px; background: #8883; color: inherit; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
   button.primary { background: var(--accent); color: #fff; font-weight: 600; }
   button:disabled { opacity: .5; cursor: default; }
-  #status { min-height: 1.5em; margin: 10px 0; }
+  .icon { width: 44px; height: 44px; padding: 0; flex: none; }
+  .muted { opacity: .65; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spread { justify-content: space-between; }
+  [hidden] { display: none !important; }
+
+  /* Layout: one column on phones, three columns from 1024px. */
+  .app { display: grid; grid-template-columns: 1fr; }
+  .center { padding: 16px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .side { padding: 16px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  #history { position: fixed; inset: 0 auto 0 0; width: min(380px, 92vw); z-index: 10; background: Canvas; box-shadow: 0 0 40px #0006; overflow-y: auto; }
+  #history:not(.open) { display: none; }
+  #historySearch { flex: none; }
+  @media (max-width: 1023px) { #panel:not(.active) { display: none; } }
+  #historyBtn { gap: 6px; }
+  @media (min-width: 1024px) {
+    .app { grid-template-columns: 320px minmax(0, 1fr) 300px; height: 100vh; }
+    .side, .center { height: 100vh; overflow-y: auto; }
+    #history, #history:not(.open) { position: static; display: flex; width: auto; box-shadow: none; border-right: 1px solid var(--line); }
+    #panel { border-left: 1px solid var(--line); }
+    #historyBtn, #closeHistory { display: none; }
+  }
+
+  #status { min-height: 1.5em; margin: 0; }
   #status.error { color: #e5484d; }
   video { width: 100%; max-height: 70vh; background: #000; border-radius: 10px; display: block; }
-  .timeline { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+  .timeline { display: flex; align-items: center; gap: 8px; }
   .timeline input { flex: 1; accent-color: var(--accent); height: 44px; }
   .time { font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
   .grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .grid img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; background: #8882; }
   .grid figcaption { font-size: .85rem; opacity: .75; }
-  [hidden] { display: none !important; }
+  #frames { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin: 0; }
+  #frames img { aspect-ratio: auto; max-height: 200px; object-fit: contain; background: #000; }
+
+  #info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: .9rem; }
+  #info dt { opacity: .65; }
+  #info .channel { max-width: 100%; }
+  #info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+  #historyList { list-style: none; margin: 0; padding: 0; }
+  #historyList li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #historyList button.open { padding: 0; min-height: 0; background: none; text-align: left; justify-content: flex-start; }
+  #historyList .thumb { width: 64px; height: 86px; flex: none; object-fit: cover; border-radius: 6px; background: #8882; display: block; }
+  #historyList .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  #historyList .title { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 44px; align-items: flex-start; }
+  #historyList .meta { font-size: .8rem; opacity: .7; }
+  .channel { min-width: 0; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; font-size: .9rem; opacity: .65; transition: opacity .15s, color .15s; }
+  .channel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .channel:hover, .channel:focus-visible { opacity: 1; color: var(--accent); }
+  .channel:hover span, .channel:focus-visible span { text-decoration: underline; }
+  .avatar { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #8882; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Cắt ảnh Douyin</h1>
-  <form id="form">
-    <label for="url" hidden>Link Douyin</label>
-    <input id="url" type="text" placeholder="Dán link chia sẻ Douyin" autocomplete="off" required>
-    <button class="primary" type="submit">Mở</button>
-  </form>
-  <p id="status" role="status" aria-live="polite"></p>
-
-  <section id="videoView" hidden>
-    <video id="video" playsinline controls preload="auto"></video>
-    <div class="timeline">
-      <label for="seek" hidden>Vị trí</label>
-      <input id="seek" type="range" min="0" max="0" step="0.001" value="0">
-      <span class="time" id="time">0:00.00</span>
+<div class="app">
+  <aside id="history" class="side" aria-label="Lịch sử">
+    <div class="row spread">
+      <h2>Lịch sử</h2>
+      <div class="row">
+        <button type="button" id="clearHistory">Xoá lịch sử</button>
+        <button type="button" class="icon" id="closeHistory" aria-label="Đóng lịch sử">✕</button>
+      </div>
     </div>
-    <div class="row">
-      <button type="button" id="back" aria-label="Lùi 1 khung hình">◀ 1 khung</button>
-      <button type="button" id="fwd" aria-label="Tới 1 khung hình">1 khung ▶</button>
-      <button type="button" class="primary" id="cut">Cắt ảnh</button>
-    </div>
-    <div class="grid" id="frames"></div>
-  </section>
+    <label for="historySearch" hidden>Tìm trong lịch sử</label>
+    <input id="historySearch" type="search" placeholder="Tìm theo tiêu đề hoặc kênh" autocomplete="off">
+    <p id="historyEmpty" class="muted" hidden></p>
+    <ol id="historyList"></ol>
+  </aside>
 
-  <section id="imagesView" hidden>
-    <div class="row"><button type="button" class="primary" id="all">Tải tất cả</button></div>
-    <div class="grid" id="images"></div>
-  </section>
-</main>
+  <main class="center">
+    <div class="row spread">
+      <h1>Cắt ảnh Douyin</h1>
+      <button type="button" id="historyBtn" aria-controls="history" aria-expanded="false">☰ Lịch sử</button>
+    </div>
+    <form id="form">
+      <label for="url" hidden>Link Douyin</label>
+      <input id="url" type="text" placeholder="Dán link chia sẻ Douyin" autocomplete="off" required>
+      <button class="primary" type="submit">Mở</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <section id="videoView" hidden>
+      <video id="video" playsinline controls preload="auto"></video>
+      <div class="timeline">
+        <label for="seek" hidden>Vị trí</label>
+        <input id="seek" type="range" min="0" max="0" step="0.001" value="0">
+        <span class="time" id="time">0:00.00</span>
+      </div>
+      <div class="row">
+        <button type="button" id="back" aria-label="Lùi 1 khung hình">◀ 1 khung</button>
+        <button type="button" id="fwd" aria-label="Tới 1 khung hình">1 khung ▶</button>
+        <button type="button" class="primary" id="cut">Cắt ảnh</button>
+      </div>
+    </section>
+
+    <section id="imagesView" hidden>
+      <div class="row"><button type="button" class="primary" id="all">Tải tất cả</button></div>
+      <div class="grid" id="images"></div>
+    </section>
+  </main>
+
+  <aside id="panel" class="side" aria-label="Khung hình và thông tin bài">
+    <section class="side-section">
+      <div class="row spread">
+        <h2>Khung hình đã cắt</h2>
+        <button type="button" id="zipFrames" hidden>Tải zip</button>
+      </div>
+      <p id="framesEmpty" class="muted">Chưa cắt khung hình nào. Mở một video rồi bấm Cắt ảnh.</p>
+      <div class="grid" id="frames"></div>
+    </section>
+    <section id="info" hidden>
+      <h2>Thông tin bài</h2>
+      <dl id="infoList"></dl>
+    </section>
+  </aside>
+</div>
 <script src="/zip.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const media = (u, dl) => '/api/media?u=' + encodeURIComponent(u) + (dl ? '&dl=' + encodeURIComponent(dl) : '');
 const FRAME = 1 / 30; // guess: Douyin videos are mostly 30 fps
 let post = null;
+let historyItems = [];
+const cuts = []; // frames cut this page session, newest first: { name, blob }
 
 function status(msg, error) { $('status').textContent = msg; $('status').className = error ? 'error' : ''; }
 function fmt(t) { const m = Math.floor(t / 60); return m + ':' + (t % 60).toFixed(2).padStart(5, '0'); }
 function save(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; document.body.append(a); a.click(); a.remove(); }
+function saveBlob(blob, name) { const url = URL.createObjectURL(blob); save(url, name); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 
 $('form').onsubmit = async (e) => {
   e.preventDefault();
@@ -80,15 +157,22 @@ $('form').onsubmit = async (e) => {
     if (!r.ok) throw new Error(data.error);
     post = data;
     data.kind === 'video' ? showVideo(data) : showImages(data);
+    showInfo();
+    $('panel').classList.add('active');
+    loadHistory();
   } catch (err) { status(err.message || 'Lỗi không rõ', true); }
 };
 
 function showVideo(d) {
   const v = $('video');
   let i = 0;
-  $('frames').innerHTML = '';
   v.onerror = () => { if (++i < d.sources.length) v.src = media(d.sources[i]); else status('Không tải được video', true); };
-  v.onloadedmetadata = () => { $('seek').max = v.duration; status(`Video ${v.videoWidth}×${v.videoHeight}. Kéo tới khung hình muốn lấy rồi bấm Cắt ảnh.`); };
+  v.onloadedmetadata = () => {
+    $('seek').max = v.duration;
+    v.style.aspectRatio = `${v.videoWidth} / ${v.videoHeight}`; // some mobile browsers lay out 4K video at 0 height
+    status(`Video ${v.videoWidth}×${v.videoHeight}. Kéo tới khung hình muốn lấy rồi bấm Cắt ảnh.`);
+    showInfo();
+  };
   v.ontimeupdate = v.onseeked = () => { $('seek').value = v.currentTime; $('time').textContent = fmt(v.currentTime); };
   v.poster = d.cover ? media(d.cover) : '';
   v.src = media(d.sources[0]);
@@ -108,16 +192,24 @@ $('cut').onclick = () => {
   c.getContext('2d').drawImage(v, 0, 0);
   const t = v.currentTime;
   c.toBlob((blob) => {
-    const url = URL.createObjectURL(blob);
     const name = `douyin_${post.id}_${t.toFixed(2)}s.png`;
-    save(url, name);
+    saveBlob(blob, name);
+    cuts.unshift({ name, blob });
     const f = document.createElement('figure');
-    f.innerHTML = `<img alt="Khung hình lúc ${fmt(t)}"><figcaption>${fmt(t)}</figcaption><a class="btn">Tải lại</a>`;
-    f.querySelector('img').src = url;
-    Object.assign(f.querySelector('a'), { href: url, download: name });
+    f.innerHTML = `<img alt="Khung hình lúc ${fmt(t)}"><figcaption>${fmt(t)} · ${c.width}×${c.height}</figcaption><button type="button">Tải lại</button>`;
+    f.querySelector('img').src = URL.createObjectURL(blob);
+    f.querySelector('button').onclick = () => saveBlob(blob, name);
     $('frames').prepend(f);
+    $('framesEmpty').hidden = true;
+    $('zipFrames').hidden = false;
     status(`Đã cắt ${c.width}×${c.height} lúc ${fmt(t)}`);
   }, 'image/png');
+};
+
+$('zipFrames').onclick = async () => {
+  const files = await Promise.all(cuts.map(async (c) => ({ name: c.name, data: new Uint8Array(await c.blob.arrayBuffer()) })));
+  saveBlob(new Blob([zip(files)], { type: 'application/zip' }), `douyin_khung_hinh_${files.length}.zip`);
+  status(`Đã tải ${files.length} khung hình trong file zip.`);
 };
 
 function ext(u) { const m = u.match(/\.(jpe?g|webp|png|heic)(\?|$)/); return m ? m[1] : 'jpg'; }
@@ -138,6 +230,98 @@ function showImages(d) {
   status(`${d.images.length} ảnh trong bài.`);
 }
 
+// Builds a channel link (avatar + name) for a post author, or null.
+function channelLink(a) {
+  if (!a || !a.url) return null;
+  const el = document.createElement('a');
+  el.className = 'channel';
+  el.target = '_blank';
+  el.rel = 'noopener';
+  el.href = a.url;
+  el.setAttribute('aria-label', `Mở kênh ${a.name} trên Douyin`);
+  el.innerHTML = '<img class="avatar" alt="" loading="lazy"><span></span>';
+  el.lastElementChild.textContent = a.name + (a.douyinId ? ` · ${a.douyinId}` : '');
+  if (a.avatar) el.firstElementChild.src = media(a.avatar); else el.firstElementChild.remove();
+  return el;
+}
+
+function showInfo() {
+  const rows = [];
+  const add = (label, value) => { if (value) rows.push([label, value]); };
+  const v = $('video');
+  add('Kênh', channelLink(post.author));
+  add('Mô tả', post.title);
+  if (post.kind === 'video') {
+    add('Loại', 'Video');
+    if (v.videoWidth) add('Độ phân giải', `${v.videoWidth}×${v.videoHeight}`);
+    if (v.duration) add('Thời lượng', fmt(v.duration));
+  } else {
+    add('Loại', `Slide ${post.images.length} ảnh`);
+    const first = post.images[0];
+    if (first && first.width) add('Độ phân giải', `${first.width}×${first.height} (ảnh 1)`);
+  }
+  $('infoList').replaceChildren(...rows.flatMap(([label, value]) => {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); dd.append(value);
+    return [dt, dd];
+  }));
+  $('info').hidden = false;
+}
+
+// History: a sidebar on wide screens, a drawer opened from the corner button on phones.
+function setHistoryOpen(open) {
+  $('history').classList.toggle('open', open);
+  $('historyBtn').setAttribute('aria-expanded', open);
+  if (open) $('historySearch').focus();
+}
+$('historyBtn').onclick = () => setHistoryOpen(true);
+$('closeHistory').onclick = () => { setHistoryOpen(false); $('historyBtn').focus(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('history').classList.contains('open')) $('closeHistory').click(); });
+
+async function loadHistory() {
+  historyItems = await fetch('/api/history').then((r) => r.json()).catch(() => []);
+  renderHistory();
+}
+
+function renderHistory() {
+  const q = $('historySearch').value.trim().toLowerCase();
+  const list = !q ? historyItems : historyItems.filter((h) =>
+    [h.title, h.author && h.author.name, h.author && h.author.douyinId].some((s) => s && s.toLowerCase().includes(q)));
+  $('historyList').replaceChildren(...list.map((h) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" class="open" tabindex="-1" aria-hidden="true"><img class="thumb" alt="" loading="lazy"></button>
+      <div class="info"><button type="button" class="open title"></button><span class="meta"></span></div>
+      <a class="btn icon" target="_blank" rel="noopener" aria-label="Mở bài gốc trên Douyin" title="Mở bài gốc trên Douyin">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`;
+    const thumb = li.querySelector('.thumb');
+    thumb.src = '/api/thumb/' + encodeURIComponent(h.id);
+    thumb.onerror = () => { thumb.removeAttribute('src'); };
+    li.querySelector('.title').textContent = h.title || h.id;
+    const ch = channelLink(h.author);
+    if (ch) li.querySelector('.title').after(ch);
+    li.querySelector('.meta').textContent = (h.kind === 'video' ? '🎬 Video' : '🖼️ Ảnh') + ' · '
+      + new Date(h.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    for (const o of li.querySelectorAll('.open')) {
+      o.onclick = () => { $('url').value = h.link; $('form').requestSubmit(); setHistoryOpen(false); scrollTo(0, 0); };
+    }
+    li.querySelector('.icon').href = h.link;
+    return li;
+  }));
+  $('historyEmpty').hidden = list.length > 0;
+  $('historyEmpty').textContent = historyItems.length ? 'Không có bài nào khớp.' : 'Chưa có bài nào. Bài bồ mở sẽ hiện ở đây.';
+  $('clearHistory').hidden = !historyItems.length;
+}
+$('historySearch').oninput = renderHistory;
+loadHistory();
+
+$('clearHistory').onclick = async () => {
+  if (!confirm('Xoá toàn bộ lịch sử? Không khôi phục lại được.')) return;
+  const r = await fetch('/api/history', { method: 'DELETE' }).catch(() => null);
+  if (!r || !r.ok) return status('Không xoá được lịch sử', true);
+  loadHistory();
+  status('Đã xoá lịch sử.');
+};
+
 // Zips in the browser from the same /api/media URLs the grid shows, so cached images aren't downloaded twice.
 $('all').onclick = async () => {
   const name = `douyin_${post.id}`;
@@ -157,9 +341,7 @@ $('all').onclick = async () => {
         if (attempt >= 3) throw new Error(`Không tải được ảnh ${i + 1}, bấm Tải tất cả để thử lại`);
       }
     }));
-    const url = URL.createObjectURL(new Blob([zip(files)], { type: 'application/zip' }));
-    save(url, name + '.zip');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    saveBlob(new Blob([zip(files)], { type: 'application/zip' }), name + '.zip');
     status(`Đã tải ${files.length} ảnh trong ${name}.zip.`);
   } catch (e) {
     status(e.message, true);

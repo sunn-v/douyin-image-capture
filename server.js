@@ -2,7 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { HEADERS, MEDIA_HOSTS, resolve } = require('./douyin');
+const { HEADERS, MEDIA_HOSTS, resolve, firstUrl } = require('./douyin');
 
 // Some Douyin CDN hosts (e.g. p5-ex-gddgtc-sign.douyinpic.com) take >250ms to accept a
 // connection from outside China; Node's default per-address timeout then fails the fetch.
@@ -10,6 +10,36 @@ require('node:net').setDefaultAutoSelectFamilyAttemptTimeout?.(3000);
 
 const PORT = Number(process.env.PORT) || 8787;
 const INDEX = path.join(__dirname, 'public', 'index.html');
+const HISTORY = process.env.HISTORY_FILE || path.join(__dirname, 'history.json');
+// Douyin's image links expire after a couple of weeks, so history thumbnails are kept locally.
+const THUMBS = HISTORY.replace(/\.json$/, '') + '-thumbs';
+const thumbPath = (id) => path.join(THUMBS, String(id).replace(/\D/g, ''));
+
+// Opened posts, newest first, shared by every device that uses this server.
+function readHistory() {
+  try { return JSON.parse(fs.readFileSync(HISTORY, 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return []; throw e; } // a damaged file is kept, never overwritten
+}
+
+function addHistory(media, input) {
+  const entry = { id: media.id, kind: media.kind, title: media.title, author: media.author,
+    link: firstUrl(input), at: new Date().toISOString() };
+  const all = [entry, ...readHistory().filter((h) => h.id !== media.id)];
+  fs.writeFileSync(HISTORY + '.tmp', JSON.stringify(all.slice(0, 500), null, 1));
+  fs.renameSync(HISTORY + '.tmp', HISTORY); // rename so a crash mid-write can't corrupt the file
+  for (const old of all.slice(500)) fs.rmSync(thumbPath(old.id), { force: true });
+  saveThumb(media).catch((e) => console.error('thumbnail not saved:', e.message));
+}
+
+async function saveThumb(media) {
+  const url = media.cover || (media.images && media.images[0] && media.images[0].url);
+  if (!url || fs.existsSync(thumbPath(media.id))) return;
+  const r = await fetchMedia(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  fs.mkdirSync(THUMBS, { recursive: true });
+  fs.writeFileSync(thumbPath(media.id) + '.tmp', Buffer.from(await r.arrayBuffer()));
+  fs.renameSync(thumbPath(media.id) + '.tmp', thumbPath(media.id));
+}
 
 function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type });
@@ -68,7 +98,23 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/') return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
     if (pathname === '/zip.js') return send(res, 200, fs.readFileSync(path.join(__dirname, 'public', 'zip.js')), 'text/javascript; charset=utf-8');
-    if (pathname === '/api/resolve') return send(res, 200, await resolve(q.get('url') || ''));
+    if (pathname === '/api/resolve') {
+      const m = await resolve(q.get('url') || '');
+      try { addHistory(m, q.get('url')); } catch (e) { console.error('history not saved:', e.message); }
+      return send(res, 200, m);
+    }
+    if (pathname === '/api/history' && req.method === 'DELETE') {
+      fs.rmSync(HISTORY, { force: true });
+      fs.rmSync(THUMBS, { recursive: true, force: true });
+      return send(res, 200, []);
+    }
+    if (pathname === '/api/history') return send(res, 200, readHistory());
+    if (/^\/api\/thumb\/\d+$/.test(pathname)) {
+      const file = thumbPath(pathname.slice(11));
+      if (!fs.existsSync(file)) return send(res, 404, { error: 'not found' });
+      const data = fs.readFileSync(file);
+      return send(res, 200, data, data.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : 'image/jpeg');
+    }
     if (pathname === '/api/media') return await proxy(req, res, q);
     send(res, 404, { error: 'not found' });
   } catch (e) {
