@@ -1,0 +1,11 @@
+{
+  "name": "douyin-image-capture",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cắt khung hình từ video Douyin và tải ảnh slide chất lượng gốc",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
