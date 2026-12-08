@@ -87,6 +87,10 @@ const server = http.createServer(async (req, res) => {
       try { addHistory(m, q.get('url')); } catch (e) { console.error('history not saved:', e.message); }
       return send(res, 200, m);
     }
+    if (pathname === '/api/history' && req.method === 'DELETE') {
+      fs.rmSync(HISTORY, { force: true });
+      return send(res, 200, []);
+    }
     if (pathname === '/api/history') return send(res, 200, readHistory());
     if (pathname === '/api/media') return await proxy(req, res, q);
     send(res, 404, { error: 'not found' });

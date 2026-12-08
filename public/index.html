@@ -27,7 +27,8 @@
   .grid img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; background: #8882; }
   .grid figcaption { font-size: .85rem; opacity: .75; }
   #history { margin-top: 28px; }
-  #history h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  #history h2 { font-size: 1.05rem; margin: 0; }
+  #history .row { margin-bottom: 8px; }
   #history ol { list-style: none; margin: 0; padding: 0; }
   #history button { width: 100%; justify-content: flex-start; gap: 10px; margin-bottom: 6px; text-align: left; }
   #history .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -66,7 +67,10 @@
   </section>
 
   <section id="history" hidden>
-    <h2>Lịch sử</h2>
+    <div class="row" style="justify-content: space-between; align-items: center;">
+      <h2>Lịch sử</h2>
+      <button type="button" id="clearHistory">Xoá lịch sử</button>
+    </div>
     <ol id="historyList"></ol>
   </section>
 </main>
@@ -168,6 +172,14 @@ async function loadHistory() {
   $('history').hidden = !list.length;
 }
 loadHistory();
+
+$('clearHistory').onclick = async () => {
+  if (!confirm('Xoá toàn bộ lịch sử? Không khôi phục lại được.')) return;
+  const r = await fetch('/api/history', { method: 'DELETE' }).catch(() => null);
+  if (!r || !r.ok) return status('Không xoá được lịch sử', true);
+  loadHistory();
+  status('Đã xoá lịch sử.');
+};
 
 // Zips in the browser from the same /api/media URLs the grid shows, so cached images aren't downloaded twice.
 $('all').onclick = async () => {
