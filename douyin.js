@@ -51,14 +51,25 @@ function pickImageUrl(list) {
   return list.find((u) => /\.jpe?g\?/.test(u)) || list[0] || null;
 }
 
+function toAuthor(a) {
+  if (!a || !a.nickname) return null;
+  return {
+    name: a.nickname,
+    douyinId: a.unique_id || a.short_id || '',
+    avatar: (a.avatar_thumb && a.avatar_thumb.url_list && a.avatar_thumb.url_list[0]) || null,
+    url: a.sec_uid ? `https://www.douyin.com/user/${encodeURIComponent(a.sec_uid)}` : null,
+  };
+}
+
 // Normalises an aweme item into what the UI needs.
 function toMedia(item) {
+  const author = toAuthor(item.author);
   const images = (item.images || []).map((img) => ({
     url: pickImageUrl(img.url_list),
     width: img.width,
     height: img.height,
   })).filter((i) => i.url);
-  if (images.length) return { kind: 'images', id: item.aweme_id, title: item.desc || '', images };
+  if (images.length) return { kind: 'images', id: item.aweme_id, title: item.desc || '', author, images };
 
   const play = (item.video && item.video.play_addr) || {};
   const sources = [];
@@ -72,7 +83,7 @@ function toMedia(item) {
   for (const u of play.url_list || []) sources.push(u.replace('/playwm/', '/play/'));
   if (!sources.length) throw new Error('Không tìm thấy video hay ảnh trong bài này');
   const cover = item.video.cover && item.video.cover.url_list && item.video.cover.url_list[0];
-  return { kind: 'video', id: item.aweme_id, title: item.desc || '', sources, cover,
+  return { kind: 'video', id: item.aweme_id, title: item.desc || '', author, sources, cover,
     width: item.video.width, height: item.video.height };
 }
 
