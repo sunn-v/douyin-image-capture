@@ -26,6 +26,12 @@
   .grid figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .grid img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 8px; background: #8882; }
   .grid figcaption { font-size: .85rem; opacity: .75; }
+  #history { margin-top: 28px; }
+  #history h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  #history ol { list-style: none; margin: 0; padding: 0; }
+  #history button { width: 100%; justify-content: flex-start; gap: 10px; margin-bottom: 6px; text-align: left; }
+  #history .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #history .meta { font-size: .8rem; opacity: .7; white-space: nowrap; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -58,6 +64,11 @@
     <div class="row"><button type="button" class="primary" id="all">Tải tất cả</button></div>
     <div class="grid" id="images"></div>
   </section>
+
+  <section id="history" hidden>
+    <h2>Lịch sử</h2>
+    <ol id="historyList"></ol>
+  </section>
 </main>
 <script src="/zip.js"></script>
 <script>
@@ -80,6 +91,7 @@ $('form').onsubmit = async (e) => {
     if (!r.ok) throw new Error(data.error);
     post = data;
     data.kind === 'video' ? showVideo(data) : showImages(data);
+    loadHistory();
   } catch (err) { status(err.message || 'Lỗi không rõ', true); }
 };
 
@@ -137,6 +149,25 @@ function showImages(d) {
   $('imagesView').hidden = false;
   status(`${d.images.length} ảnh trong bài.`);
 }
+
+async function loadHistory() {
+  const list = await fetch('/api/history').then((r) => r.json()).catch(() => []);
+  $('historyList').replaceChildren(...list.map((h) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    const when = new Date(h.at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    b.innerHTML = '<span></span><span class="title"></span><span class="meta"></span>';
+    b.children[0].textContent = h.kind === 'video' ? '🎬' : '🖼️';
+    b.children[1].textContent = h.title || h.id;
+    b.children[2].textContent = when;
+    b.onclick = () => { $('url').value = h.link; $('form').requestSubmit(); scrollTo(0, 0); };
+    li.append(b);
+    return li;
+  }));
+  $('history').hidden = !list.length;
+}
+loadHistory();
 
 // Zips in the browser from the same /api/media URLs the grid shows, so cached images aren't downloaded twice.
 $('all').onclick = async () => {
