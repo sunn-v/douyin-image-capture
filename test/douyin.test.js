@@ -21,8 +21,9 @@ test('video post: no-watermark sources', () => {
     play_addr: { uri: 'v0200fg', url_list: ['https://aweme.snssdk.com/aweme/v1/playwm/?video_id=v0200fg'] }, cover: { url_list: ['https://p3.douyinpic.com/c.jpeg'] } } };
   const m = toMedia(findItem(extractRouterData(page(item))));
   assert.equal(m.kind, 'video');
-  assert.match(m.sources[0], /iesdouyin\.com\/aweme\/v1\/play\/\?video_id=v0200fg&ratio=1080p/);
-  assert.equal(m.sources[1], 'https://aweme.snssdk.com/aweme/v1/play/?video_id=v0200fg');
+  assert.match(m.sources[0], /iesdouyin\.com\/aweme\/v1\/play\/\?video_id=v0200fg&ratio=default/);
+  assert.match(m.sources[1], /ratio=1080p/);
+  assert.equal(m.sources[2], 'https://aweme.snssdk.com/aweme/v1/play/?video_id=v0200fg');
 });
 
 test('slide post: one jpeg per image', () => {
